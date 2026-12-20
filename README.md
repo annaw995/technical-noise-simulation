@@ -76,4 +76,4 @@ sim_s <- apply_dropouts(sim_r, fr_s)                        #   dropped independ
   the reference is kept; dropped values become `NA`.
   
 ## Disclaimer
-Note, that the simulation works best if the intensity range from the reference channel and the sample channels have high overlaps. Otherwise the model will not be trained for low abundant precursors.
+Note, that the simulation works best if the intensity range from the reference channel and the sample channels have high overlaps. Otherwise the model will not be trained for low abundant precursors. Also note, that this approach was tested for single-cell proteomics data only. 
