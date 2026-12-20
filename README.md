@@ -1,8 +1,8 @@
 # technoisesim
 
 Simulate technical noise for proteomics data that contain a **reference channel**
-(heavy SILAC spike-in, super-SILAC/SiS standard, ...) and any number of other
-channels (e.g. L/M of a pulse experiment). The noise model is learned from the
+(heavy SILAC spike-in, dimethyl/standard, ...) and any number of other
+channels (e.g. L and M of a pulse labelling experiment). The noise model is learned from the
 reference channel only.
 
 ## Installation
