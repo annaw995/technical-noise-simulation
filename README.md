@@ -5,6 +5,14 @@ Simulate technical noise for proteomics data that contain a **reference channel*
 channels (e.g. L/M of a pulse experiment). The noise model is learned from the
 reference channel only.
 
+## Installation
+
+```r
+# install.packages("remotes")
+remotes::install_github("annaw995/technical-noise-simulation", build_vignettes = TRUE)
+library(technoisesim)
+```
+
 ## Input (long format, peptide/precursor level)
 
 Filter the table (quality, outliers, ratio cut-offs, ...) **before** using the package;
