@@ -1,0 +1,71 @@
+# technoisesim
+
+Simulate technical noise for proteomics data that contain a **reference channel**
+(heavy SILAC spike-in, super-SILAC/SiS standard, ...) and any number of other
+channels (e.g. L/M of a pulse experiment). The noise model is learned from the
+reference channel only.
+
+## Input (long format, peptide/precursor level)
+
+Filter the table (quality, outliers, ratio cut-offs, ...) **before** using the package;
+the package does not filter.
+
+| column (default name) | content |
+|---|---|
+| `run` | run / cell id |
+| `protein_id` | protein group id |
+| `gene` (optional) | gene name |
+| `precursor_id` | e.g. sequence + charge |
+| `intensity_type` | e.g. `Ms1.Translated`, `Precursor.Translated` |
+| `intensity_channel` | channel name; one of them is passed as `reference` |
+| `intensity` | linear intensity |
+| `group` (optional, any name) | instrument/batch; everything is fitted per group |
+
+Column names can be changed through arguments.
+
+## Workflow
+
+```r
+library(technoisesim)
+dat   <- example_noise_data(channels = c("H", "L", "M"))
+
+norm  <- normalize_runs(dat, reference = "H")   # 1 precursor-centric normalisation
+model <- fit_noise_model(norm)                  # 2 reference-based noise model
+plot_noise_model(model)                         #   QC plot (noise_qc_plots(model): all QC plots)
+vars  <- predict_channel_variance(model)      # 3 technical variance of every channel (+ QC: plot_predicted_variance)
+
+sim_r <- simulate_precursors(model, vars, what = "ratio")      # 4 channel/reference log10 ratios
+sim_i <- simulate_precursors(model, vars, what = "intensity")  #   or precursor log10 intensities per channel
+plot_simulated_variance(sim_r, model)           #   QC: simulated vs total observed variance per channel
+
+fr    <- compute_dropout_fractions(model)       # 5 experimental dropout fractions per precursor
+plot_dropout_fractions(fr)                      #   QC plot
+sim_d <- apply_dropouts(sim_r, fr)              #   drop simulations accordingly (no aggregation)
+fr_s  <- compute_dropout_fractions(model, specific = TRUE)  # optional: per channel and intensity type
+sim_s <- apply_dropouts(sim_r, fr_s)                        #   dropped independently per channel / intensity type
+```
+
+## Model
+
+* The reference channel is identical in every run, so run-wise shifts are technical.
+  per group x intensity type, the median shift of each run to the run with the most
+  precursors (on shared precursors) is subtracted from all channels to normalise precursors intensities.
+* Per precursor (>= `min_obs` observations) the variance of the reference is computed;
+  median variance in `n_bins` intensity bins; bounded NLS fit `var = c + a*exp(-b*x)`
+  per group x intensity type.
+* The technical variance of a channel (`pred_var`, reference included) is the model evaluated at that
+  channel's mean intensity. For a ratio, reference and channel noise are assumed independent:
+  `tech_var = pred_var (channel) + var_ref`, with `var_ref` the observed total variance of the reference.
+* Simulations draw `n_sim` values per precursor from normal distributions: intensities
+  (`what = "intensity"`) of each channel from `Normal(mean_int, pred_var)`, ratios (`what = "ratio"`)
+  from `Normal(mean_log_ratio, tech_var)`. Predicted variances are floored at 0.
+* Dropout: per precursor `n_obs / max(n_obs)` of its group (highest over intensity types);
+  `round(fraction * n_sim)` random `sim_id`s are kept per precursor (jointly across
+  intensity types), within each protein group. Rows are dropped, nothing is aggregated.
+  Only precursors with >= `min_obs` observations have a fraction.
+  With `specific = TRUE` the fractions are channel- and intensity-type specific: the reference
+  keeps `f_ref * n_sim` simulations, every other channel `f_channel * n_sim` among those where
+  the reference is kept; dropped values become `NA`.
+  
+## Disclaimer
+Note, that the simulation works best if the intensity range from the reference channel and the sample channels have high overlaps. Otherwise the model will not be trained for low abundant precursors.

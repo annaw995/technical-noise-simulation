@@ -1,0 +1,261 @@
+---
+title: "Simulating technical noise with a reference channel"
+output: rmarkdown::html_vignette
+vignette: >
+  %\VignetteIndexEntry{Simulating technical noise with a reference channel}
+  %\VignetteEngine{knitr::rmarkdown}
+  %\VignetteEncoding{UTF-8}
+---
+
+```{r setup, include = FALSE}
+knitr::opts_chunk$set(collapse = TRUE, comment = "#>", fig.width = 7, fig.height = 4.5,
+                      message = FALSE, warning = FALSE)
+library(technoisesim)
+library(dplyr)
+```
+
+## Idea
+
+Mass-spectrometry experiments with a **reference channel** (a SILAC spike-in, a dimethyl standard, mTRAQ standard, ...) contain the *same* material in the reference channel
+of every run. Whatever varies for a precursor's reference intensity across runs is therefore
+technical noise, which is dependent on precursor intensities. 
+`technoisesim` learns this intensity-dependent noise from the reference channel and
+uses it to simulate technical replicates of the other channels (e.g. the light / medium
+channels of a pulse experiment). Which channel is the reference does not matter for the model.
+
+It should be noted, that the modelling works better, the closer the intensity-ranges of spike-in and sample are. If the reference in barely overlapping with the sample intensities, the variance prediction of sample intensities outside the range is worse. 
+
+The workflow has five steps:
+
+| step | function | purpose |
+|---|---|---|
+| 1 | `normalize_runs()` | precursor-centric run normalisation |
+| 2 | `fit_noise_model()` + `plot_noise_model()` | reference-based noise model and QC |
+| 3 | `predict_channel_variance()` + `plot_predicted_variance()` | technical variance of every channel (reference included), predicted vs. total variance |
+| 4 | `simulate_precursors()` | simulate precursor intensities or ratios (`what`) |
+| 5 | `compute_dropout_fractions()` + `apply_dropouts()` | optional: recreate experimental dropout |
+
+## Input
+
+The package expects a **long table on precursor level** with one row per
+run x precursor x intensity type x channel. **Filter the table before** (quality filters,
+outliers, ratio cut-offs, ...): the package does not filter anything. The only rows
+it drops are rows with `NA`/non-positive intensities and rows without a reference-channel value.
+
+| column (default name) | content |
+|---|---|
+| `run` | run / cell identifier |
+| `protein_id` | protein group |
+| `gene` (optional) | gene name |
+| `precursor_id` | e.g. peptide sequence + charge |
+| `intensity_type` | e.g. `Ms1.Translated`, `Precursor.Translated` |
+| `intensity_channel` | channel; one of them the `reference` channel (however you call it) |
+| `intensity` | linear (not log) intensity |
+| any column (optional) | `group`: instrument, batch, ... |
+
+All column names can be remapped with arguments (`protein_id = "Protein.Group"`, ...).
+`example_noise_data()` generates a small synthetic data set with the right format:
+
+```{r data}
+dat <- example_noise_data(n_precursors = 300, n_runs = 90, channels = c("H", "L", "M"), seed = 1)
+head(dat)
+count(dat, intensity_channel)
+```
+
+Here `H` is the reference channel; `L` and `M` are the channels to simulate.
+
+## Step 1: Normalisation
+
+The reference is assumed to be identical in every run (pipetted without error), so
+run-wise shifts of the reference are technical. Per group x intensity type the run with the most
+precursors is the reference run; the median log10 shift of every other run to it
+(on shared precursors) is subtracted from **all** channels of the run.
+
+```{r norm}
+norm <- normalize_runs(dat, reference = "H")
+norm
+```
+
+```{r norm-plot}
+plot_normalization(norm)
+```
+
+The bars are the per-run shifts. After normalisation the run medians of the reference
+are aligned.
+
+## Step 2: Noise model
+
+For every precursor the variance of the normalised reference intensity across runs is
+computed (`min_obs` = minimal number of observations; the default of 70. Note that a sufficient number is neccessary). Precursors are binned by mean intensity across runs
+(`n_bins` equally populated bins. Note that a sufficient high number of bins is neccessary to cover the whole abundance range appropriately. It is recommended to test a couple of different `n_bins` and inspect the QC plot to decide on the number.) and the median variance per bin is modelled as
+
+$$\mathrm{var}(x) = c + a \, e^{-b x}, \qquad a, b \ge 0,$$
+
+with $x$ = mean log10 intensity (bounded non-linear least squares, per group x intensity type).
+
+```{r fit}
+model <- fit_noise_model(norm, min_obs = 50, n_bins = 30)
+model
+```
+
+```{r fit-plot}
+plot_noise_model(model)
+```
+
+The QC plot shows the bin medians (error bars: interquartile range of the precursors in the bin),
+the fitted curve and the R² per intensity type. `noise_qc_plots(model)` returns this and
+the other model plots as a list.
+
+## Step 3: Technical variance of every channel
+
+For each precursor x intensity type x channel (reference included as control) the technical variance of the
+channel's log10 intensity (`pred_var`) is the model evaluated at the channel x precursor x intensity type own mean intensity.
+It is returned next to the observed total variance of the log10 intensity (`total_var`).
+For the non-reference channels the table also holds the log10 ratio channel / reference:
+assuming independent noise in reference and channel, its technical variance of the ratio is
+`tech_var = var_ref + pred_var`, to be compared with the observed `var_log_ratio`
+(these columns are `NA` for the reference rows). `channels` restricts the prediction to a subset of
+channels; by default all channels of the model are predicted.
+
+```{r vars}
+vars <- predict_channel_variance(model)
+vars |> select(precursor, itype, channel, mean_int, pred_var, total_var, tech_var) |> head()
+```
+
+### QC: predicted vs. total variance
+
+`plot_predicted_variance()` plots the predicted technical variance against the observed total
+variance of the log10 intensity, one facet per channel and group, to check the distribution of
+predicted vs. total variance in all channels including the reference channel as control. Points on the diagonal are fully explained technical noise, points above it carry additional (e.g. biological) variance.
+
+```{r vars-plot}
+plot_predicted_variance(model, vars)
+```
+
+The same comparison for the log10 *ratios* (observed `var_log_ratio` against `tech_var`):
+
+```{r ratio-plot}
+plot_ratio_variance(model, vars)
+```
+
+## Step 4: Simulation
+
+Two options, both with `n_sim` simulations per precursor and independent noise.
+
+**`what = "ratio"`: channel / reference log10 ratios**, drawn per non-reference channel from
+`Normal(mean_log_ratio, tech_var)` with `tech_var` = predicted technical variance of the channel
+(`pred_var`) + observed total variance of the reference (`var_ref`):
+
+```{r sim-ratio}
+sim_r <- simulate_precursors(model, vars, n_sim = 200, seed = 123, what = "ratio")
+head(sim_r)
+```
+
+**`what = "intensity"` (default): precursor log10 intensities**, drawn independently per channel
+(the reference included) from `Normal(mean_int, pred_var)`: the channel's mean intensity and the
+technical variance predicted by the noise model. No ratios are derived. The channels in `vars`
+decide which channels are simulated (see the `channels` argument of `predict_channel_variance()`).
+By default the mean is that of the run-normalised intensities (`mean_type = "normalized"`); with
+`mean_type = "raw"` the simulation is centred on the mean of the raw intensities instead (the
+variance is predicted at the normalised mean in both cases).
+
+```{r sim-int}
+sim_i <- simulate_precursors(model, vars, n_sim = 200, seed = 123, what = "intensity")
+names(sim_i)
+```
+
+The result has one row per group x protein x precursor x intensity type x `sim_id`
+and one column per channel (`NA` if a precursor was not observed in a channel). The tables
+are not aggregated to protein level - that is up to you (e.g. the median ratio over the
+precursors of a protein and `sim_id`, or running derived intensities through the iq package).
+
+### QC: simulated technical vs. total noise
+
+For each channel (one facet per channel) the variance of the simulated values (technical
+noise, x axis) is compared with the observed total variance (y axis), for ratios or, with an
+intensity simulation, for intensities:
+
+```{r sim-qc}
+plot_simulated_variance(sim_r, model)
+```
+
+## Step 5: Dropouts (optional)
+
+In the experiment, precursors are not observed in every run. This is particularly crucial for ultra-low input measurements. To simulate this, the
+fraction of runs in which each precursor was observed (relative to the most frequently
+observed precursor of its group) is computed and the same fraction of simulations is kept.
+Only precursors with at least `min_obs` observations are part of the model and
+have a fraction.
+
+```{r dropout-frac}
+fr <- compute_dropout_fractions(model)
+head(fr)
+plot_dropout_fractions(fr)
+plot_dropout_fractions(fr, type = "intensity")
+```
+
+`fraction_type` is the fraction per precursor x intensity type;
+`fraction_complete` is the highest value over the intensity types of a precursor and is the
+fraction that `apply_dropouts()` uses: for every precursor
+`round(fraction_complete * n_sim)` random `sim_id`s are kept, the same for all intensity types
+and channels.
+
+```{r dropout-apply}
+sim_d <- apply_dropouts(sim_r, fr, seed = 7644)
+c(before = nrow(sim_r), after = nrow(sim_d))
+```
+
+### Channel- and intensity-type specific dropout
+
+If channels are missing at different rates, which for example might happen in pulse-labelling experiments, use `specific = TRUE`: one fraction per
+precursor x intensity type x channel (reference included), based on the number of observations of
+that channel (for non-reference channels: observations paired with a reference value).
+
+```{r dropout-specific}
+fr_s <- compute_dropout_fractions(model, specific = TRUE)
+plot_dropout_fractions(fr_s)
+
+sim_s <- apply_dropouts(simulate_precursors(model, vars, n_sim = 200, seed = 123, what = "intensity"), fr_s, seed = 7644)
+colSums(!is.na(sim_s[grep("^sim_log10", names(sim_s))]))
+```
+
+Here every precursor x intensity type is treated separately. By default the reference has no
+dropout (`complete_reference = TRUE`); with `complete_reference = FALSE` it keeps
+`round(f_reference * n_sim)` simulations. Each other channel keeps
+`round(f_channel * n_sim)` simulations among those where the reference is kept. Dropped values become `NA`
+(a ratio is `NA` if either the channel or the reference is dropped) and rows with only `NA`
+are removed. In this synthetic example all channels are always observed together, so the
+specific fractions are equal across channels. They differ if the input table has channels that are
+missing independently of each other.
+
+## Experiments with several groups
+
+If the data come from several instruments, batches, ... pass the column that defines them
+as `group`. Normalisation, noise model and dropout fractions are then determined
+separately per group (and intensity type); the same precursor in two groups is treated as two
+precursors. Each group x intensity type needs enough precursors for a stable fit.
+
+```{r groups, eval = FALSE}
+norm  <- normalize_runs(dat, reference = "H", group = "Machine")
+model <- fit_noise_model(norm)          # one model per Machine x intensity type
+```
+
+## Using your own column names
+
+```{r own-columns, eval = FALSE}
+norm <- normalize_runs(
+  my_table, reference = "H",
+  protein_id = "Protein.Group", gene = "Genes",
+  precursor_id = "Stripped.Sequence.Charge",
+  intensity_type = "Intensity.Type", channel = "Channel",
+  intensity = "Intensity", run = "Run", group = "Machine")
+```
+
+## Notes on the model
+
+* Reference and channel noise are assumed independent, so the ratio variance is the sum of
+  the reference variance and the predicted channel variance.
+* Predicted variances are floored at 0 (the exponential model can become slightly negative at
+  high intensity if `c < 0`).
+* The model is only trained on the reference channel. A channel largely outside the references intensity  range will be predicted worse for this abundance range. Check `plot_noise_model()` and `plot_ratio_variance()` in that case. Also check these to decide on the number of intensity bins used for the model.
+* Use `seed` in the simulation and dropout functions for reproducible results.

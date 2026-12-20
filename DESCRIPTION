@@ -1,0 +1,34 @@
+Package: technoisesim
+Type: Package
+Title: Simulate Technical Noise in Proteomics Data with a Reference Channel
+Version: 0.1.0
+Authors@R: person("Anna Sophie", "Welter", email = "annasophie.welter@mdc-berlin.de", role = c("aut", "cre"),
+    comment = c(ORCID = "0009-0003-9846-3889"))
+Description: Learns the intensity-dependent technical (measurement) noise of a
+    mass-spectrometry experiment from a reference channel (e.g. a heavy SILAC
+    spike-in or a super-SILAC / SiS standard that is identical in every run).
+    The reference-channel variance is modelled per precursor as a function of
+    its mean log10 intensity with an exponential-decay model, which is then
+    applied to every other channel (e.g. light / medium channels of a pulse
+    experiment) to simulate technical replicates of precursor ratios or
+    intensities, optionally including experiment-matched precursor dropouts.
+    QC plots for the normalisation, the noise model, the simulations and the
+    dropouts are included.
+License: MIT + file LICENSE
+Encoding: UTF-8
+Depends: R (>= 4.1.0)
+Imports:
+    dplyr,
+    tidyr,
+    tibble,
+    ggplot2,
+    stats,
+    utils
+Suggests:
+    arrow,
+    knitr,
+    rmarkdown,
+    testthat (>= 3.0.0)
+VignetteBuilder: knitr
+Config/testthat/edition: 3
+RoxygenNote: 7.3.1

@@ -1,0 +1,10 @@
+﻿.Rproj.user/
+.Rhistory
+.RData
+.Ruserdata
+.claude/
+Rplots.pdf
+*.tar.gz
+# local scratch / dev outputs (82 MB: logs, rds, pngs)
+test/
+inst/doc

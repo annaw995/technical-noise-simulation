@@ -1,0 +1,22 @@
+bibentry(
+  bibtype  = "Article",
+  title    = "Global quantification of mammalian gene expression noise",
+  author   =  c(person(c("Anna", "Sophie"), "Welter"),
+                    person("Florian", "Mutschler"), 
+                    person("Mareike", "Simon"), 
+                    person("Chiara", "Giacomelli"), 
+                    person("Ann-Christin", "Branscheid"), 
+                    person("Artür", "Manukyan"), 
+                    person(c("Luiz", "Gustavo", "Teixeira"), "Alves"),
+                    person("Maximilian", "Gerwien"), 
+                    person("Robert", "Kerridge"), 
+                    person("Markus", "Landthaler"), 
+                    person("Jana", "Wolf"), 
+                    person("Matthias", "Selbach")),
+  journal  = "BioRxiv",
+  year     = "2026",
+  volume   = "",
+  number   = "",
+  pages    = "",
+  doi      = "https://doi.org/10.64898/2026.05.11.724258" 
+)
