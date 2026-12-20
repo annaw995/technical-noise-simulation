@@ -8,3 +8,4 @@ Rplots.pdf
 # local scratch / dev outputs (82 MB: logs, rds, pngs)
 test/
 inst/doc
+tests/
