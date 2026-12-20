@@ -3,11 +3,9 @@
 ^\.RData$
 ^\.Ruserdata$
 ^.*\.Rproj$
-^notebook$
 ^test$
 ^LICENSE\.md$
 ^README\.md$
 ^\.claude$
 ^Rplots\.pdf$
 ^tests/testthat/Rplots\.pdf$
-^.*\.tar\.gz$
