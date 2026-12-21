@@ -2,7 +2,7 @@
 
 Simulate technical noise for proteomics data that contains a **reference channel** (heavy SILAC spike-in, dimethyl-standard, ...) and any number of other channels (e.g. L and M of a pulse labelling experiment). 
 
-In brief, all variance of the reference channel is assumed to be technical. A non-linear model is learned on the reference channel that predicts precursor variance based on precursor intensity (all in log space). This model is then applied to the other channels, thereby estimating their technical variance. These variances are then used to predict either precursor intensities or precursor channel/reference ratios, depending on what is needed.  
+In brief, all variance of the reference channel is assumed to be technical. A non-linear model is learned on the reference channel that predicts precursor variance based on precursor intensity (all in log space). This model is then applied to the other channels, thereby estimating their technical variance. These variances are then used to predict either precursor intensities or precursor channel/reference ratios, depending on what is needed. Aggregation to protein level is up to the experimental setup and therefore not included. 
 
 ## Installation
 
