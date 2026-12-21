@@ -1,9 +1,8 @@
 # technoisesim
 
-Simulate technical noise for proteomics data that contain a **reference channel**
-(heavy SILAC spike-in, dimethyl/standard, ...) and any number of other
-channels (e.g. L and M of a pulse labelling experiment). The noise model is learned from the
-reference channel only.
+Simulate technical noise for proteomics data that contains a **reference channel** (heavy SILAC spike-in, dimethyl-standard, ...) and any number of other channels (e.g. L and M of a pulse labelling experiment). 
+
+In brief, all variance of the reference channel is assumed to be technical. A non-linear model is learned on the reference channel that predicts precursor variance based on precursor intensity (all in log space). This model is then applied to the other channels, thereby estimating their technical variance. These variances are then used to predict either precursor intensities or precursor channel/reference ratios, depending on what is needed.  
 
 ## Installation
 
@@ -35,10 +34,10 @@ Column names can be changed through arguments.
 
 ```r
 library(technoisesim)
-dat   <- example_noise_data(channels = c("H", "L", "M"))
+dat   <- example_noise_data(channels = c("H", "L", "M")) # create an example data set
 
 norm  <- normalize_runs(dat, reference = "H")   # 1 precursor-centric normalisation
-model <- fit_noise_model(norm)                  # 2 reference-based noise model
+model <- fit_noise_model(norm)                  # 2 reference-based noise model, takes reference channel specified in norm
 plot_noise_model(model)                         #   QC plot (noise_qc_plots(model): all QC plots)
 vars  <- predict_channel_variance(model)      # 3 technical variance of every channel (+ QC: plot_predicted_variance)
 
@@ -55,19 +54,13 @@ sim_s <- apply_dropouts(sim_r, fr_s)                        #   dropped independ
 
 ## Model
 
-* The reference channel is identical in every run, so run-wise shifts are technical.
-  per group x intensity type, the median shift of each run to the run with the most
-  precursors (on shared precursors) is subtracted from all channels to normalise precursors intensities.
-* Per precursor (>= `min_obs` observations) the variance of the reference is computed;
-  median variance in `n_bins` intensity bins; bounded NLS fit `var = c + a*exp(-b*x)`
-  per group x intensity type.
-* The technical variance of a channel (`pred_var`, reference included) is the model evaluated at that
-  channel's mean intensity. For a ratio, reference and channel noise are assumed independent:
-  `tech_var = pred_var (channel) + var_ref`, with `var_ref` the observed total variance of the reference.
-* Simulations draw `n_sim` values per precursor from normal distributions: intensities
+* The reference channel is identical in every run, so run-wise shifts are technical. Per group x intensity type, the median shift of each run to the run with the most precursors (on shared precursors) is subtracted from all channels to normalise precursors intensities.
+* Per precursor (>= `min_obs` observations) the variance and mean intensity of the reference is computed. Precursors are then binned by mean intensity in `n_bins`. A NLS `var = c + a*exp(-b*x)` is fitted to predict median variance per mean intensity per group x intensity type.
+* The technical variance of a channel (`pred_var`, reference included for QC) is the model evaluated at that channel's mean intensity. For a ratio, reference and channel noise are assumed independent: `tech_var = pred_var (channel) + var_ref`, with `var_ref` the observed total variance of the reference.
+* Simulations draw `n_sim` values per precursor from normal distributions: intensities 
   (`what = "intensity"`) of each channel from `Normal(mean_int, pred_var)`, ratios (`what = "ratio"`)
-  from `Normal(mean_log_ratio, tech_var)`. Predicted variances are floored at 0.
-* Dropout: per precursor `n_obs / max(n_obs)` of its group (highest over intensity types);
+  from `Normal(mean_log_ratio, tech_var)`. Predicted variances are floored at 0. 
+* Dropout: per precursor `n_obs / max(n_obs)` of its group (highest over intensity types); 
   `round(fraction * n_sim)` random `sim_id`s are kept per precursor (jointly across
   intensity types), within each protein group. Rows are dropped, nothing is aggregated.
   Only precursors with >= `min_obs` observations have a fraction.
@@ -76,4 +69,6 @@ sim_s <- apply_dropouts(sim_r, fr_s)                        #   dropped independ
   the reference is kept; dropped values become `NA`.
   
 ## Disclaimer
-Note, that the simulation works best if the intensity range from the reference channel and the sample channels have high overlaps. Otherwise the model will not be trained for low abundant precursors. Also note, that this approach was tested for single-cell proteomics data only. 
+- Note, that the simulation works best if the intensity range from the reference channel and the sample channels have high overlaps. Otherwise the model will not be trained for low abundant precursors.
+- This approach was tested for single-cell proteomics data only.
+- Predicting the references technical variance based on the model and also use it for intensity simulations is just added as QC. For quantities inferred from sample-to-reference ratios, the total variance of the reference channel is used.
