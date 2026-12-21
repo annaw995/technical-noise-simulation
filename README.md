@@ -34,7 +34,7 @@ Column names can be changed through arguments.
 
 ```r
 library(technoisesim)
-dat   <- example_noise_data(channels = c("H", "L", "M")) # create an example data set
+dat   <- example_noise_data(channels = c("H", "L", "M"), reference = "H") # create an example data set
 
 norm  <- normalize_runs(dat, reference = "H")   # 1 precursor-centric normalisation
 model <- fit_noise_model(norm)                  # 2 reference-based noise model, takes reference channel specified in norm

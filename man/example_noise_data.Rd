@@ -8,16 +8,28 @@ example_noise_data(
   n_precursors = 300,
   n_runs = 80,
   channels = c("H", "L", "M"),
-  offsets = c(L = -0.5, M = -0.9),
+  reference = "H",
+  offsets = NULL,
+  extra_var = 0.05,
   seed = 1
 )
 }
 \arguments{
 \item{n_precursors, n_runs}{Size of the data set.}
 
-\item{channels}{Channel names; the first is the reference. Content of `intensity_channel`.}
+\item{channels}{Channel names (content of `intensity_channel`).}
 
-\item{offsets}{Log10 ratio of each non-reference channel to the reference, used to create `intensity`.}
+\item{reference}{The reference channel: must be one of `channels`. It carries
+technical noise only. Use the same name in [normalize_runs()].}
+
+\item{offsets}{Log10 ratio of each non-reference channel to the reference,
+used to create `intensity`: a vector named by channel. By default the
+non-reference channels are at -0.5, -0.9, -1.3, ... in the order of `channels`.}
+
+\item{extra_var}{Mean of the additional, precursor-specific variance of the
+non-reference channels (drawn per precursor and channel from an exponential
+distribution, so it is small for many and large for some precursors). Set to
+`0` for technical noise only.}
 
 \item{seed}{Random seed.}
 }
@@ -28,5 +40,10 @@ Long tibble with columns `run`, `protein_id`, `gene`, `precursor_id`,
 \description{
 Log10 intensities have an intensity-dependent technical variance
 (`0.01 + 1.5 * exp(-1.1 * (x - 2))`), a run-wise shift, channel offsets and
-random precursor dropout. Intended for examples and tests.
+random precursor dropout. The reference channel only has this technical
+noise. Every other channel additionally has precursor-specific variance on
+top of it (`extra_var`, standing in for biological variation, e.g. of
+protein turnover), so that its total variance is higher than the technical
+variance predicted from the reference for part of the precursors, as in real
+data. Intended for examples and tests.
 }
