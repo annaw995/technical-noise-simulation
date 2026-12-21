@@ -39,8 +39,8 @@ An object of class `technoisesim_normalized`: a list with `data`
 }
 \description{
 The reference channel is assumed to be identical in every run, and global shifts in distributions are caused by 
-run-dependent shifts. Since the reference channel cannot be used for normalization of the other channels intensities, 
-it precursor-level median normalization is performed. Per group x intensity type:
+run-dependent shifts. To remove these run-to-run shifts, a precursor-level median normalization is performed based on the references-channel. 
+Per group x intensity type:
 }
 \details{
 1. The run with the most distinct precursors is chosen as reference run.

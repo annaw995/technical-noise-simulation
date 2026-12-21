@@ -9,8 +9,7 @@
 #' `var = c + a * exp(-b * log10 intensity)`, with `a, b >= 0`
 #'
 #' (bounded non-linear least squares, `nls(algorithm = "port")`). The model
-#' only uses the reference channel and is therefore independent of which
-#' channel that is. Use [plot_noise_model()] for the QC plot.
+#' only uses the reference channel. Use [plot_noise_model()] for the QC plot.
 #'
 #' Also stored: per precursor x channel the mean intensity and the mean /
 #' variance of the log10 ratio to the reference.

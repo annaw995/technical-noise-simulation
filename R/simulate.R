@@ -3,7 +3,7 @@
 #' For each precursor x intensity type, `n_sim` technical replicates are drawn
 #' with independent noise. Two options (`what`):
 #'
-#' * `"intensity"`: for every channel in `variance` (the reference included) the
+#' * `"intensity"`: for every channel in `variance` (the reference included, as QC) the
 #'   log10 intensity is drawn independently from
 #'   `Normal(mean_int, pred_var)`: the channel's mean log10 intensity and the
 #'   technical variance predicted by the noise model at that mean intensity.
@@ -12,7 +12,7 @@
 #'   channel / reference is drawn from `Normal(mean_log_ratio, tech_var)`, where
 #'   `tech_var = pred_var + var_ref`: the technical variance predicted for the
 #'   channel plus the observed total variance of the reference channel
-#'   (reference and channel noise are independent).
+#'   (reference and channel noise are assumed independent to be more conservative).
 #'
 #' The columns come from [predict_channel_variance()]. Which channels are
 #' simulated is determined by the channels present in `variance`

@@ -1,8 +1,8 @@
 #' Step 1: Precursor-centric run normalisation using the reference channel
 #'
 #' The reference channel is assumed to be identical in every run, and global shifts in distributions are caused by 
-#' run-dependent shifts. Since the reference channel cannot be used for normalization of the other channels intensities, 
-#' it precursor-level median normalization is performed. Per group x intensity type:
+#' run-dependent shifts. To remove these run-to-run shifts, a precursor-level median normalization is performed based on the references-channel. 
+#' Per group x intensity type:
 #'
 #' 1. The run with the most distinct precursors is chosen as reference run.
 #' 2. For every other run the median log10 difference of the reference channel
