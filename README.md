@@ -1,6 +1,6 @@
 # technoisesim
 
-Simulate technical noise for proteomics data that contains a **reference channel** (heavy SILAC spike-in, dimethyl-standard, ...) and any number of other channels (e.g. L and M of a pulse labelling experiment). Package is based on the technical noise simulation developed here: [Welter et al.](https://www.biorxiv.org/content/10.64898/2026.05.11.724258v1.full)
+Simulate technical noise for proteomics data that contains a **reference channel** (heavy SILAC spike-in, dimethyl-standard, ...) and any number of other channels (e.g. L and M of a pulse labelling experiment). Package is based on the technical noise simulation described in [Welter et al.](https://www.biorxiv.org/content/10.64898/2026.05.11.724258v1.full), and the corresponding scripts uploaded on [Zenodo](https://doi.org/10.5281/zenodo.23818964).
 
 In brief, all variance of the reference channel is assumed to be technical. A non-linear model is learned on the reference channel that predicts precursor variance based on precursor intensity (all in log space). This model is then applied to the other channels, thereby estimating their technical variance. These variances are then used to predict either precursor intensities or precursor channel/reference ratios, depending on what is needed. Aggregation to protein level is up to the experimental setup and therefore not included. 
 
